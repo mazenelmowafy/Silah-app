@@ -1,7 +1,6 @@
 import 'package:firebase_database/firebase_database.dart';
 import '../core/utils.dart';
 import 'models.dart';
-import 'prayer_times_repository.dart';
 
 class LogRepository {
   LogRepository(this.uid, this._db);
@@ -68,9 +67,12 @@ class LogRepository {
 
   Future<void> markAzkarDay(String date) => _u.child('azkarDays/$date').set(true);
 
-  /// ينسب كل جلسة جهاز جديدة لصلاة (مرة واحدة بس، المفتاح هو claims/<sessionKey>).
-  Future<void> syncSessions(
-      List<SessionEntry> sessions, PrayerTimesRepository times) async {
+  Stream<int> resetAtStream() => _u.child('resetAt').onValue.map(
+      (e) => e.snapshot.value is num ? (e.snapshot.value as num).toInt() : 0);
+
+  /// الجلسات المنتهية بدري بتتسجل لوحدها (ركعاتها بس، مش صلاة).
+  /// الجلسات المكتملة بتستنى إجابة المستخدم: فرض ولا سنة (classifySession).
+  Future<void> syncSessions(List<SessionEntry> sessions) async {
     if (_busy) return;
     _busy = true;
     try {
@@ -82,39 +84,60 @@ class LogRepository {
       final raSnap = await _u.child('resetAt').get();
       final resetAt = raSnap.value is num ? (raSnap.value as num).toInt() : 0;
       final fresh = sessions
-          .where((s) => !claimed.contains(s.key) && s.ts > resetAt)
-          .toList()
-        ..sort((a, b) => a.ts.compareTo(b.ts));
+          .where((s) => !s.completed && !claimed.contains(s.key) && s.ts > resetAt)
+          .toList();
       for (final s in fresh) {
-        final ref = await times.prayerAt(s.time);
-        final existing =
-            await _u.child('prayerLogs/${ref.date}/${ref.prayer}').get();
-        final updates = <String, Object?>{
+        await _u.update({
           'claims/${s.key}': {
-            'date': ref.date,
-            'prayer': ref.prayer,
+            'date': ymd(s.time),
+            'prayer': '',
+            'type': 'partial',
             'target': s.target,
             'rakats': s.rakats,
-            'completed': s.completed,
+            'completed': false,
             'duration': s.duration,
             'ts': s.ts,
           },
-        };
-        // الصلاة بتتسجّل بس لو الجلسة اكتملت. الجلسة المنتهية بدري بتحسب ركعاتها بس.
-        if (s.completed && !existing.exists) {
-          updates['prayerLogs/${ref.date}/${ref.prayer}'] = {
-            'source': 'device',
-            'sessionKey': s.key,
-            'at': ServerValue.timestamp,
-          };
-        }
-        await _u.update(updates);
+        });
       }
     } catch (_) {
       // هنحاول تاني مع أول تحديث جاي
     } finally {
       _busy = false;
     }
+  }
+
+  /// بعد ما المستخدم يجاوب: فرض (بيتسجل كصلاة) أو سنة/نافلة (ركعات بس).
+  Future<void> classifySession(
+    SessionEntry s, {
+    required bool fard,
+    String? prayer,
+    String? date,
+  }) async {
+    final d = date ?? ymd(s.time);
+    final updates = <String, Object?>{
+      'claims/${s.key}': {
+        'date': d,
+        'prayer': fard ? (prayer ?? '') : '',
+        'type': fard ? 'fard' : 'sunnah',
+        'target': s.target,
+        'rakats': s.rakats,
+        'completed': s.completed,
+        'duration': s.duration,
+        'ts': s.ts,
+      },
+    };
+    if (fard && prayer != null) {
+      final existing = await _u.child('prayerLogs/$d/$prayer').get();
+      if (!existing.exists) {
+        updates['prayerLogs/$d/$prayer'] = {
+          'source': 'device',
+          'sessionKey': s.key,
+          'at': ServerValue.timestamp,
+        };
+      }
+    }
+    await _u.update(updates);
   }
 }
 

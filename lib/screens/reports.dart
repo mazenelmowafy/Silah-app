@@ -238,9 +238,14 @@ class _AnalyticsTabState extends ConsumerState<_AnalyticsTab> {
 
     final from = ymd(_daysAgo(_days - 1));
     final to = ymd(_daysAgo(0));
-    final rakats = claims.values
+    final inRange = claims.values
         .where((c) => c.date.compareTo(from) >= 0 && c.date.compareTo(to) <= 0)
-        .fold<int>(0, (a, c) => a + c.rakats);
+        .toList();
+    final rakats = inRange.fold<int>(0, (a, c) => a + c.rakats);
+    final fardRakats =
+        inRange.where((c) => c.type == 'fard').fold<int>(0, (a, c) => a + c.rakats);
+    final sunnahRakats =
+        inRange.where((c) => c.type == 'sunnah').fold<int>(0, (a, c) => a + c.rakats);
 
     final perPrayer = {for (final p in kPrayers) p: 0};
     for (var i = 0; i < _days; i++) {
@@ -357,6 +362,12 @@ class _AnalyticsTabState extends ConsumerState<_AnalyticsTab> {
         stat(tr('total_rakats'), '$rakats'),
         const SizedBox(width: 8),
         stat(tr('avg_per_day'), (totalCur / _days).toStringAsFixed(1)),
+      ]),
+      const SizedBox(height: 8),
+      Row(children: [
+        stat(tr('fard_rakats'), '$fardRakats'),
+        const SizedBox(width: 8),
+        stat(tr('sunnah_rakats'), '$sunnahRakats'),
       ]),
       const SizedBox(height: 8),
       AppCard(

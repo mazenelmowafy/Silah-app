@@ -59,12 +59,31 @@ final azkarDaysProvider = StreamProvider<Set<String>>((ref) {
   return r == null ? const Stream.empty() : r.azkarDaysStream();
 });
 
+final resetAtProvider = StreamProvider<int>((ref) {
+  final r = ref.watch(logRepoProvider);
+  return r == null ? const Stream.empty() : r.resetAtStream();
+});
+
+/// جلسات مكتملة لسه المستخدم ما جاوبش عليها (فرض ولا سنة؟).
+/// بنستنى تحميل الجلسات والمطالبات وقت الإعادة قبل ما نطلع أي سؤال.
+final pendingSessionsProvider = Provider<List<SessionEntry>>((ref) {
+  final sessions = ref.watch(sessionsProvider).valueOrNull;
+  final claims = ref.watch(claimsProvider).valueOrNull;
+  final resetAt = ref.watch(resetAtProvider).valueOrNull;
+  if (sessions == null || claims == null || resetAt == null) return const [];
+  final out = sessions
+      .where((s) => s.completed && s.ts > resetAt && !claims.containsKey(s.key))
+      .toList()
+    ..sort((a, b) => a.ts.compareTo(b.ts));
+  return out;
+});
+
 final statsProvider = Provider<Stats>((ref) {
   final logs = ref.watch(logsProvider).valueOrNull ?? {};
   final claims = ref.watch(claimsProvider).valueOrNull ?? {};
   final az = ref.watch(azkarDaysProvider).valueOrNull ?? <String>{};
   final min = ref.watch(settingsProvider.select((s) => s.streakMin));
-  final done = claims.values.where((c) => c.completed).length;
+  final done = claims.values.where((c) => c.isFard).length;
   return computeStats(logs, done, az, streakMin: min);
 });
 

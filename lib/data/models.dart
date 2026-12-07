@@ -76,18 +76,27 @@ class Claim {
   final int target;
   final int rakats;
   final bool completed;
+  final String type; // fard | sunnah | partial
   Claim(this.key, this.date, this.prayer, this.target,
-      {int? rakats, this.completed = true})
+      {int? rakats, this.completed = true, this.type = 'fard'})
       : rakats = rakats ?? target;
 
-  factory Claim.fromMap(String key, Map m) => Claim(
-        key,
-        (m['date'] ?? '').toString(),
-        (m['prayer'] ?? '').toString(),
-        _i(m['target']),
-        rakats: m['rakats'] is num ? (m['rakats'] as num).toInt() : null,
-        completed: m['completed'] == false ? false : true,
-      );
+  /// فرض مكتمل (بيتحسب كصلاة ونقاط).
+  bool get isFard => type == 'fard' && completed;
+
+  /// المطالبات القديمة من غير type: المكتملة = فرض، وغير المكتملة = partial.
+  factory Claim.fromMap(String key, Map m) {
+    final completed = m['completed'] == false ? false : true;
+    return Claim(
+      key,
+      (m['date'] ?? '').toString(),
+      (m['prayer'] ?? '').toString(),
+      _i(m['target']),
+      rakats: m['rakats'] is num ? (m['rakats'] as num).toInt() : null,
+      completed: completed,
+      type: m['type'] is String ? m['type'] as String : (completed ? 'fard' : 'partial'),
+    );
+  }
 }
 
 class PrayerDay {

@@ -9,6 +9,7 @@ import '../services/location_service.dart';
 import '../services/notification_service.dart';
 import 'account.dart';
 import 'azkar.dart';
+import 'classify_sheet.dart';
 import 'device.dart';
 import 'home.dart';
 import 'reports.dart';
@@ -23,6 +24,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   int _tab = 0;
   Timer? _debounce;
   int _celebrated = -1;
+  bool _asking = false;
+  final Set<String> _asked = {};
 
   @override
   void initState() {
@@ -35,6 +38,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         _scheduleSoon();
       });
       _scheduleSoon();
+      _maybeAsk();
     });
   }
 
@@ -89,24 +93,32 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     } catch (_) {}
   }
 
+  /// إشعار بس. سؤال "فرض ولا سنة؟" بيطلع من _maybeAsk أول ما الجلسة توصل من الجهاز.
   void _onDone(LiveState n) {
     final tr = ref.read(trProvider);
     final sound = ref.read(settingsProvider).soundOn;
     NotificationService.instance.showNow(
         3000, tr('notif_session_done'), tr('notif_session_done_body'),
         sound: sound);
-    if (!mounted) return;
-    showDialog(
-      context: context,
-      builder: (c) => AlertDialog(
-        icon: const Icon(Icons.check_circle_rounded, size: 64, color: Color(0xFF5FCB8A)),
-        title: Text(tr('session_done')),
-        content: Text(tr('session_done_msg')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('ok'))),
-        ],
-      ),
-    );
+  }
+
+  /// بيسأل عن الجلسات المكتملة اللي لسه ما اتصنفتش، واحدة واحدة.
+  /// لو المستخدم قفل الورقة ("اسألني لاحقاً") مبنسألش عنها تاني إلا في المرة الجاية.
+  Future<void> _maybeAsk() async {
+    if (_asking || !mounted) return;
+    SessionEntry? next;
+    for (final s in ref.read(pendingSessionsProvider)) {
+      if (!_asked.contains(s.key)) {
+        next = s;
+        break;
+      }
+    }
+    if (next == null) return;
+    _asking = true;
+    _asked.add(next.key);
+    await showClassifySheet(context, ref, next);
+    _asking = false;
+    if (mounted) _maybeAsk();
   }
 
   @override
@@ -115,7 +127,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     ref.listen<AsyncValue<List<SessionEntry>>>(sessionsProvider, (prev, next) {
       next.whenData((list) {
-        ref.read(logRepoProvider)?.syncSessions(list, ref.read(prayerRepoProvider));
+        ref.read(logRepoProvider)?.syncSessions(list);
       });
     });
     ref.listen<AsyncValue<LiveState?>>(liveProvider, (prev, next) {
@@ -128,6 +140,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           n.session != _celebrated) {
         _celebrated = n.session;
         _onDone(n);
+      }
+    });
+    ref.listen<List<SessionEntry>>(pendingSessionsProvider, (prev, next) {
+      if (next.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAsk());
       }
     });
     ref.listen<String>(
