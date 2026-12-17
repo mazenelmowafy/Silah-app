@@ -1,6 +1,13 @@
 import 'package:firebase_database/firebase_database.dart';
 import 'models.dart';
 
+/// مين صاحب الجهاز (الحساب المربوط بيه) ومن إمتى.
+class DeviceOwner {
+  final String uid;
+  final int at; // ms. الجلسات الأقدم من كده متظهرش للحساب ده
+  const DeviceOwner(this.uid, this.at);
+}
+
 class DeviceRepository {
   DeviceRepository(this.deviceId, this._db)
       : _ref = _db.ref('devices/$deviceId');
@@ -30,6 +37,32 @@ class DeviceRepository {
         out.sort((a, b) => b.ts.compareTo(a.ts));
         return out;
       });
+
+  DeviceOwner? _parseOwner(Object? v) {
+    if (v is Map && v['uid'] is String) {
+      return DeviceOwner(
+          v['uid'] as String, v['at'] is num ? (v['at'] as num).toInt() : 0);
+    }
+    return null;
+  }
+
+  Stream<DeviceOwner?> ownerStream() =>
+      _ref.child('owner').onValue.map((e) => _parseOwner(e.snapshot.value));
+
+  Future<DeviceOwner?> getOwner() async =>
+      _parseOwner((await _ref.child('owner').get()).value);
+
+  /// ربط الجهاز بحساب. fresh=true: الجلسات القديمة متظهرش للحساب.
+  Future<void> claim(String uid, {bool fresh = true}) => _ref.child('owner').set({
+        'uid': uid,
+        'at': fresh ? ServerValue.timestamp : 0,
+      });
+
+  /// فك الربط (لو الحساب ده هو صاحب الجهاز).
+  Future<void> release(String uid) async {
+    final o = await getOwner();
+    if (o != null && o.uid == uid) await _ref.child('owner').remove();
+  }
 
   Stream<int> serverOffsetStream() =>
       _db.ref('.info/serverTimeOffset').onValue.map((e) {

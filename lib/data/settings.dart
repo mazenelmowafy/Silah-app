@@ -29,7 +29,7 @@ class Settings {
     this.fontScale = 1.2,
     this.darkMode = true,
     this.soundOn = true,
-    this.deviceId = 'rakat01',
+    this.deviceId = '', // الحساب الجديد مش مربوط بأي جهاز
     this.azkarInterval = 0,
     this.azkarFrom = 7,
     this.azkarTo = 21,

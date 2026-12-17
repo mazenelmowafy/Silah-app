@@ -12,11 +12,19 @@ class LocationService {
           p == LocationPermission.deniedForever) {
         return null;
       }
-      final pos = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.low,
-        timeLimit: const Duration(seconds: 20),
-      );
-      return (lat: pos.latitude, lng: pos.longitude);
+      try {
+        // high: الـ Emulator (وبعض الموبايلات) مبتدّيش موقع بدقة low.
+        final pos = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high,
+          timeLimit: const Duration(seconds: 15),
+        );
+        return (lat: pos.latitude, lng: pos.longitude);
+      } catch (_) {
+        // لو الموقع الحالي اتأخر نرجع لآخر موقع معروف.
+        final last = await Geolocator.getLastKnownPosition();
+        if (last != null) return (lat: last.latitude, lng: last.longitude);
+        return null;
+      }
     } catch (_) {
       return null;
     }

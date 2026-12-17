@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/theme.dart';
 
 /// بتظهر بدل الكراش لو Firebase مش متظبط (قيم PASTE لسه موجودة أو الاتصال فشل).
 class SetupRequiredApp extends StatelessWidget {
@@ -9,7 +10,7 @@ class SetupRequiredApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(useMaterial3: true),
+      theme: AppTheme.dark(),
       home: Scaffold(
         body: SafeArea(
           child: Padding(
@@ -17,7 +18,7 @@ class SetupRequiredApp extends StatelessWidget {
             child: Directionality(
               textDirection: TextDirection.rtl,
               child: ListView(children: [
-                const Icon(Icons.settings_suggest_rounded, size: 64, color: Color(0xFFE3B55B)),
+                const Icon(Icons.settings_suggest_rounded, size: 64, color: AppColors.gold),
                 const SizedBox(height: 16),
                 const Text('محتاج إعداد Firebase',
                     style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),

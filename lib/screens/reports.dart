@@ -38,7 +38,9 @@ class ReportsScreen extends ConsumerWidget {
     final tr = ref.watch(trProvider);
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
+      child: IslamicBackdrop(
+        child: Scaffold(
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: Text(tr('reports')),
           actions: [
@@ -52,6 +54,7 @@ class ReportsScreen extends ConsumerWidget {
         ),
         body: const TabBarView(children: [_TrackingTab(), _AnalyticsTab()]),
       ),
+      ),
     );
   }
 }
@@ -64,10 +67,14 @@ class StatsCard extends ConsumerWidget {
     final st = ref.watch(statsProvider);
     Widget cell(IconData i, String v, String l) => Expanded(
           child: Column(children: [
-            Icon(i, color: Theme.of(context).colorScheme.primary, size: 28),
-            const SizedBox(height: 4),
-            Text(v, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
-            Text(l, style: const TextStyle(fontSize: 13), textAlign: TextAlign.center),
+            GoldRingIcon(i, size: 46),
+            const SizedBox(height: 8),
+            Text(v, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+            Text(l,
+                style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
+                textAlign: TextAlign.center),
           ]),
         );
     return AppCard(
@@ -77,17 +84,33 @@ class StatsCard extends ConsumerWidget {
           cell(Icons.local_fire_department_rounded, '${st.currentStreak}', tr('streak')),
           cell(Icons.check_circle_rounded, '${st.totalPrayers}', tr('total_prayers')),
         ]),
-        const SizedBox(height: 16),
+        const Divider(height: 28),
         Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
           for (final id in kBadgeIds)
             Tooltip(
               message: tr('badge_$id'),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: st.badges.contains(id)
-                      ? AppColors.gold
-                      : Colors.grey.withOpacity(0.25),
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: st.badges.contains(id) ? AppColors.goldGradient : null,
+                    color: st.badges.contains(id)
+                        ? null
+                        : Colors.grey.withValues(alpha: 0.15),
+                    border: Border.all(
+                        color: st.badges.contains(id)
+                            ? AppColors.goldLight
+                            : Colors.grey.withValues(alpha: 0.35)),
+                    boxShadow: st.badges.contains(id)
+                        ? [
+                            BoxShadow(
+                                color: AppColors.gold.withValues(alpha: 0.4),
+                                blurRadius: 12)
+                          ]
+                        : null,
+                  ),
                   child: Icon(badgeIcon(id),
                       color: st.badges.contains(id) ? AppColors.navy900 : Colors.grey),
                 ),
@@ -186,7 +209,9 @@ class _TrackingTabState extends ConsumerState<_TrackingTab> {
                           done.contains(p)
                               ? Icons.check_circle_rounded
                               : Icons.radio_button_unchecked_rounded,
-                          color: done.contains(p) ? AppColors.ok : Colors.grey,
+                          color: done.contains(p)
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.grey.withValues(alpha: 0.7),
                         ),
                         Text(tr(p), style: const TextStyle(fontSize: 10)),
                       ]),
@@ -198,7 +223,10 @@ class _TrackingTabState extends ConsumerState<_TrackingTab> {
         Padding(
           padding: const EdgeInsets.all(8),
           child: Text(tr('tap_day_edit'),
-              textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6))),
         ),
       ]),
     );
@@ -265,22 +293,30 @@ class _AnalyticsTabState extends ConsumerState<_AnalyticsTab> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 26,
+              reservedSize: 32,
               interval: 1,
-              getTitlesWidget: (v, m) => Text(v.toInt().toString(), style: labelStyle),
+              getTitlesWidget: (v, m) {
+                // نعرض الأرقام الصحيحة بس (عشان الـ 5.4 متتكتبش 5 تاني)
+                if (v != v.roundToDouble()) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Text(v.toInt().toString(),
+                      textAlign: TextAlign.right, style: labelStyle),
+                );
+              },
             ),
           ),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 24,
+              reservedSize: 34,
               interval: _days <= 7 ? 1 : 5,
               getTitlesWidget: (v, m) {
                 final i = v.toInt();
                 if (i < 0 || i >= _days) return const SizedBox.shrink();
                 final d = _daysAgo(_days - 1 - i);
                 return Padding(
-                  padding: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.only(top: 14),
                   child: Text('${d.day}/${d.month}', style: labelStyle),
                 );
               },
@@ -288,35 +324,62 @@ class _AnalyticsTabState extends ConsumerState<_AnalyticsTab> {
           ),
         );
 
+    final grid = FlGridData(
+      show: true,
+      drawVerticalLine: false,
+      getDrawingHorizontalLine: (v) => FlLine(
+          color: gold.withValues(alpha: 0.32), strokeWidth: 1.2, dashArray: [5, 5]),
+    );
+
     Widget chart;
     if (s.reportLayout == 'lines') {
       LineChartBarData line(List<double> v, Color c) => LineChartBarData(
             spots: [for (var i = 0; i < v.length; i++) FlSpot(i.toDouble(), v[i])],
             isCurved: true,
+            preventCurveOverShooting: true, // الخط ميهبطش تحت الصفر
             color: c,
             barWidth: 3,
             dotData: FlDotData(show: _days <= 7),
           );
       chart = LineChart(LineChartData(
         minY: 0,
-        maxY: 5,
-        gridData: const FlGridData(show: true, drawVerticalLine: false),
-        borderData: FlBorderData(show: false),
+        maxY: 5.4, // مساحة صغيرة فوق الـ 5 عشان خطها يبان كامل
+        gridData: grid,
+        borderData: FlBorderData(
+          show: true,
+          border: Border(
+              bottom: BorderSide(color: gold.withValues(alpha: 0.45), width: 1.2)),
+        ),
         titlesData: titles(),
         lineBarsData: [line(prev, steel), line(cur, gold)],
       ));
     } else {
       chart = BarChart(BarChartData(
         minY: 0,
-        maxY: 5,
-        gridData: const FlGridData(show: true, drawVerticalLine: false),
-        borderData: FlBorderData(show: false),
+        maxY: 5.4, // مساحة صغيرة فوق الـ 5 عشان خطها يبان كامل
+        gridData: grid,
+        borderData: FlBorderData(
+          show: true,
+          border: Border(
+              bottom: BorderSide(color: gold.withValues(alpha: 0.45), width: 1.2)),
+        ),
         titlesData: titles(),
         barGroups: [
           for (var i = 0; i < _days; i++)
             BarChartGroupData(x: i, barRods: [
-              BarChartRodData(toY: prev[i], color: steel, width: _days <= 7 ? 8 : 3),
-              BarChartRodData(toY: cur[i], color: gold, width: _days <= 7 ? 8 : 3),
+              BarChartRodData(
+                  toY: prev[i],
+                  color: steel,
+                  width: _days <= 7 ? 8 : 3,
+                  borderRadius: BorderRadius.circular(4)),
+              BarChartRodData(
+                  toY: cur[i],
+                  gradient: const LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [AppColors.goldDeep, AppColors.goldLight]),
+                  width: _days <= 7 ? 8 : 3,
+                  borderRadius: BorderRadius.circular(4)),
             ]),
         ],
       ));
@@ -326,9 +389,15 @@ class _AnalyticsTabState extends ConsumerState<_AnalyticsTab> {
           child: AppCard(
             padding: const EdgeInsets.all(14),
             child: Column(children: [
-              Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+              Text(value,
+                  style: TextStyle(
+                      fontSize: 24, fontWeight: FontWeight.w800, color: gold)),
               const SizedBox(height: 4),
-              Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+              Text(label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75))),
             ]),
           ),
         );

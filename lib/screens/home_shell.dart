@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/utils.dart';
+import '../core/widgets.dart';
+import '../data/device_repository.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
 import '../services/home_widget_service.dart';
@@ -125,6 +128,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final tr = ref.watch(trProvider);
 
+    // ترحيل الحسابات القديمة: لو الجهاز لسه مالوش صاحب وده حساب إيميل، يتربط بيه
+    // (من غير ما يخسر جلساته القديمة). حسابات الضيف مبتربطش تلقائي.
+    ref.listen<AsyncValue<DeviceOwner?>>(deviceOwnerProvider, (prev, next) {
+      final id = ref.read(settingsProvider).deviceId;
+      final u = FirebaseAuth.instance.currentUser;
+      if (id.isNotEmpty &&
+          u != null &&
+          !u.isAnonymous &&
+          next.hasValue &&
+          next.value == null) {
+        ref.read(deviceRepoProvider).claim(u.uid, fresh: false).catchError((_) {});
+      }
+    });
     ref.listen<AsyncValue<List<SessionEntry>>>(sessionsProvider, (prev, next) {
       next.whenData((list) {
         ref.read(logRepoProvider)?.syncSessions(list);
@@ -157,9 +173,22 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ReportsScreen(),
       AccountScreen(),
     ];
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      body: SafeArea(child: IndexedStack(index: _tab, children: pages)),
-      bottomNavigationBar: NavigationBar(
+      body: IslamicBackdrop(
+          child: SafeArea(child: IndexedStack(index: _tab, children: pages))),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+              top: BorderSide(color: cs.primary.withValues(alpha: 0.25))),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.25),
+                blurRadius: 16,
+                offset: const Offset(0, -4)),
+          ],
+        ),
+        child: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: [
@@ -169,6 +198,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           NavigationDestination(icon: const Icon(Icons.insights_rounded), label: tr('reports')),
           NavigationDestination(icon: const Icon(Icons.person_rounded), label: tr('account')),
         ],
+      ),
       ),
     );
   }

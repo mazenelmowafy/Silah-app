@@ -9,7 +9,16 @@ Future<void> confirmAndReset(BuildContext context, WidgetRef ref) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      icon: const Icon(Icons.warning_amber_rounded, size: 48, color: AppColors.bad),
+      icon: Container(
+        width: 72,
+        height: 72,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.bad.withValues(alpha: 0.12),
+          border: Border.all(color: AppColors.bad.withValues(alpha: 0.6), width: 1.5),
+        ),
+        child: const Icon(Icons.warning_amber_rounded, size: 40, color: AppColors.bad),
+      ),
       title: Text(tr('reset_warn_title')),
       content: SingleChildScrollView(child: Text(tr('reset_warn_body'))),
       actions: [
