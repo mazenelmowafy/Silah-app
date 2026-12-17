@@ -224,7 +224,7 @@ class AccountScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(guest ? tr('guest') : (u == null ? '' : (u.email ?? '')),
+                          Text(guest ? tr('guest') : (u.email ?? ''),
                               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         ],
                       ),
@@ -243,11 +243,11 @@ class AccountScreen extends ConsumerWidget {
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(tr('guest_warning'), style: const TextStyle(fontSize: 12)),
                   ),
-                  if (!guest && (u?.email ?? '').isNotEmpty)
+                  if (!guest && (u.email ?? '').isNotEmpty)
                     TextButton(
                       onPressed: () async {
                         try {
-                          await ref.read(authRepoProvider).resetPassword(u!.email!);
+                          await ref.read(authRepoProvider).resetPassword(u.email!);
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                                 content: Text(tr('reset_sent').replaceAll('{e}', u.email!))));
