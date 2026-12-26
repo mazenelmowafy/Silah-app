@@ -24,7 +24,6 @@ class HomeWidgetService {
       await HomeWidget.updateWidget(
           name: 'PrayerWidgetProvider', androidName: 'PrayerWidgetProvider');
     } catch (_) {
-      // الويدجت اختياري؛ أي خطأ هنا ميوقفش التطبيق
     }
   }
 }

@@ -13,6 +13,7 @@ class AppColors {
   static const steelLight = Color(0xFF8DA2C4);
   static const gold = Color(0xFFE3B55B);
   static const goldLight = Color(0xFFF3D28C);
+  static const pinkLight = Color(0xFFF3D28C);
   static const goldDeep = Color(0xFFB98A2F);
   static const goldInk = Color(0xFF8A6214); // gold readable on light surfaces
   static const cream = Color(0xFFF4EAD0);
